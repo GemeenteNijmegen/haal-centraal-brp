@@ -22,6 +22,7 @@
     "src/personen/partner-filter/partner-filter-function.ts",
     "src/personen/personen-function.ts",
     "src/personen/subset/subset-function.ts",
+    "src/revocation/crlfetch-function.ts",
     "tsconfig.dev.json",
     "tsconfig.json"
   ],

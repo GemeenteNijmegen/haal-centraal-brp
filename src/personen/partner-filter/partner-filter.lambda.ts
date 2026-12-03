@@ -4,9 +4,11 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Subsegment } from 'aws-xray-sdk-core';
 import { callHaalCentraal } from '../callHaalCentraal';
 import { checkCertificateBinding, computeClientCertFingerprint, extractClientCertPem } from '../certBinding';
+import { checkCertificateRevocation } from '../certRevocation';
 import { PersonenSecrets, initSecrets } from '../initSecrets';
 import { createErrorResponse } from '../subset/errors/error-response';
 import {
+  CertificateNotAcceptedError,
   HaalCentraalError,
   InvalidApplicationProfileError,
   NoPersonDataError,
@@ -78,6 +80,12 @@ export async function handler(
       profileName: profile.name,
       apiKeyId,
     });
+
+    // Certificate revocation check (CRL), controlled by the REVOCATION_MODE feature flag (off / log-only / enforce).
+    const revocation = await checkCertificateRevocation({ clientCertPem, profileName: profile.name, apiKeyId });
+    if (!revocation.allowed) {
+      throw new CertificateNotAcceptedError();
+    }
 
     const originalFields: string[] = request.fields ?? [];
 

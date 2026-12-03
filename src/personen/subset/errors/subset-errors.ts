@@ -27,6 +27,12 @@ export class InvalidApplicationProfileError extends SubsetError {
   }
 }
 
+export class CertificateNotAcceptedError extends SubsetError {
+  constructor() {
+    super('Client certificate not accepted', 403);
+  }
+}
+
 export class NoPersonDataError extends SubsetError {
   constructor() {
     super('No person found in responsebody', 404);

@@ -6,7 +6,7 @@ import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import { ApplicationLogLevel, LoggingFormat, SystemLogLevel, Tracing } from 'aws-cdk-lib/aws-lambda';
+import { ApplicationLogLevel, Function as LambdaFunctionBase, LoggingFormat, SystemLogLevel, Tracing } from 'aws-cdk-lib/aws-lambda';
 import { S3EventSourceV2 } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { ARecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { ApiGateway } from 'aws-cdk-lib/aws-route53-targets';
@@ -24,6 +24,7 @@ import { PartnerFilterFunction } from './personen/partner-filter/partner-filter-
 import { PersonenFunction } from './personen/personen-function';
 import { SUBSET_ENDPOINTS } from './personen/subset/handlers/subset-endpoint-handler-config';
 import { SubsetFunction } from './personen/subset/subset-function';
+import { CrlfetchFunction } from './revocation/crlfetch-function';
 import { Statics } from './Statics';
 
 interface ApiStackProps extends Configurable, StackProps {
@@ -44,6 +45,7 @@ export class ApiStack extends Stack {
     });
 
     const idTable = this.appIdStorage();
+    const revocationTable = this.revocationStorage();
     const cert = this.cert();
     const truststore = this.trustStore();
     const environmentVariables = this.environmentVariables();
@@ -128,6 +130,13 @@ export class ApiStack extends Stack {
     subsetPersonenFunction.addToRolePolicy(requestLambdaCloudWatchPolicy);
     partnerFilterPersonenFunction.addToRolePolicy(requestLambdaCloudWatchPolicy);
 
+    // Certificate revocation check (CRL), behind the revocationCheck feature flag (off by default)
+    this.revocationCheck(
+      [personenFunction, subsetPersonenFunction, partnerFilterPersonenFunction],
+      revocationTable,
+      certificateStorage,
+    );
+
     // Create daily schedule for certificate metrics
     const dailyRule = new Rule(this, 'certificate-metrics-daily-rule', {
       description: 'Trigger certificate metrics lambda daily at 8 AM UTC / 9:00 CET',
@@ -143,6 +152,107 @@ export class ApiStack extends Stack {
 
     this.createCloudWatchAlarms(personenFunction, certificateFunction, certmetricsFunction);
 
+  }
+
+  /**
+   * Table with the revocation status per leaf certificate (key: issuer hash + serial number).
+   * Filled by the CRL fetch lambda, read by the request lambdas. It is a rebuildable cache.
+   * @returns Revocation status table
+   */
+  private revocationStorage() {
+    return new Table(this, 'revocation-storage', {
+      partitionKey: { name: 'id', type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+  }
+
+  /**
+   * Wires the certificate revocation check. The feature flag (configuration.revocationCheck, default 'off')
+   * is passed to all lambdas; with 'off' the request lambdas skip the check entirely, the fetch lambda is a
+   * no-op and the daily schedule is disabled.
+   * @param requestFunctions lambdas that handle API requests and perform the check
+   * @param revocationTable revocation status table
+   * @param certificateStorage bucket with the (leaf) certificates
+   */
+  private revocationCheck(requestFunctions: LambdaFunctionBase[], revocationTable: Table, certificateStorage: Bucket) {
+    const mode = this.configuration.revocationCheck ?? 'off';
+
+    for (const requestFunction of requestFunctions) {
+      requestFunction.addEnvironment('REVOCATION_MODE', mode);
+      requestFunction.addEnvironment('REVOCATION_TABLE_NAME', revocationTable.tableName);
+      revocationTable.grantReadData(requestFunction);
+    }
+
+    const crlFetchFunction = new CrlfetchFunction(this, 'crlfetch-function', {
+      memorySize: 512,
+      timeout: Duration.seconds(120),
+      description: 'Fetches CRLs and stores the revocation status of the leaf certificates',
+      environment: {
+        CERT_BUCKET_NAME: certificateStorage.bucketName,
+        REVOCATION_TABLE_NAME: revocationTable.tableName,
+        REVOCATION_MODE: mode,
+      },
+      tracing: this.configuration.tracing ? Tracing.ACTIVE : Tracing.DISABLED,
+      loggingFormat: LoggingFormat.JSON,
+      systemLogLevelV2: this.configuration.devMode ? SystemLogLevel.DEBUG : SystemLogLevel.INFO,
+      applicationLogLevelV2: this.configuration.devMode ? ApplicationLogLevel.DEBUG : ApplicationLogLevel.INFO,
+    });
+    if (this.configuration.tracing) {
+      crlFetchFunction.role?.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('AWSXRayDaemonWriteAccess'));
+    }
+    certificateStorage.grantRead(crlFetchFunction);
+    revocationTable.grantWriteData(crlFetchFunction);
+    const metricsPolicy = new PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'] });
+    crlFetchFunction.addToRolePolicy(metricsPolicy);
+    requestFunctions.forEach(requestFunction => requestFunction.addToRolePolicy(metricsPolicy));
+
+    // Refresh when certificates are added/removed, so a new certificate does not have to wait for the daily run.
+    crlFetchFunction.addEventSource(new S3EventSourceV2(certificateStorage, {
+      events: [EventType.OBJECT_CREATED, EventType.OBJECT_REMOVED],
+    }));
+
+    // Daily refresh (only enabled when the feature flag is on)
+    const dailyRule = new Rule(this, 'crl-fetch-daily-rule', {
+      description: 'Trigger the CRL fetch lambda daily at 5 AM UTC',
+      enabled: mode !== 'off',
+      schedule: Schedule.cron({ minute: '0', hour: '5', day: '*', month: '*', year: '*' }),
+    });
+    dailyRule.addTarget(new LambdaFunction(crlFetchFunction));
+
+    new ErrorMonitoringAlarm(this, 'crl-fetch-function-error-monitoring-alarm', {
+      lambda: crlFetchFunction,
+      criticality: 'medium',
+    });
+
+    new Alarm(this, 'revoked-certificate-presented-alarm', {
+      alarmDescription: 'A revoked client certificate was presented to the API',
+      metric: new Metric({
+        namespace: 'CertificateRevocation',
+        metricName: 'RevokedCertificatePresented',
+        statistic: 'Sum',
+        period: Duration.minutes(5),
+      }),
+      threshold: 1,
+      comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 1,
+      treatMissingData: TreatMissingData.NOT_BREACHING,
+    });
+
+    new Alarm(this, 'revocation-check-unavailable-alarm', {
+      alarmDescription: 'The certificate revocation status could not be determined (CRL unreachable, expired or unverifiable)',
+      metric: new Metric({
+        namespace: 'CertificateRevocation',
+        metricName: 'RevocationCheckUnavailable',
+        statistic: 'Sum',
+        period: Duration.hours(1),
+      }),
+      threshold: 1,
+      comparisonOperator: ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      evaluationPeriods: 3,
+      treatMissingData: TreatMissingData.NOT_BREACHING,
+    });
   }
 
   private addDnsRecords(api: RestApi) {

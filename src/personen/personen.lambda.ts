@@ -3,6 +3,7 @@ import { Tracer } from '@aws-lambda-powertools/tracer';
 import type { Subsegment } from 'aws-xray-sdk-core';
 import { callHaalCentraal } from './callHaalCentraal';
 import { checkCertificateBinding, computeClientCertFingerprint, extractClientCertPem } from './certBinding';
+import { checkCertificateRevocation } from './certRevocation';
 import { initSecrets, PersonenSecrets } from './initSecrets';
 import { getApplicationProfile, validateFields } from './validateFields';
 
@@ -55,6 +56,16 @@ export async function handler(event: any): Promise<any> {
       profileName: profile.name,
       apiKeyId,
     });
+
+    // Certificate revocation check (CRL), controlled by the REVOCATION_MODE feature flag (off / log-only / enforce).
+    const revocation = await checkCertificateRevocation({ clientCertPem, profileName: profile.name, apiKeyId });
+    if (!revocation.allowed) {
+      return {
+        statusCode: '403', //Forbidden
+        body: 'Client certificate not accepted',
+        headers: { 'Content-Type': 'text/plain' },
+      };
+    }
 
     const validProfile = validateFields(request.fields, profile.fields);
 
