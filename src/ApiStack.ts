@@ -130,6 +130,11 @@ export class ApiStack extends Stack {
     subsetPersonenFunction.addToRolePolicy(requestLambdaCloudWatchPolicy);
     partnerFilterPersonenFunction.addToRolePolicy(requestLambdaCloudWatchPolicy);
 
+    // Certificate binding mode (off / log-only / enforce), default log-only
+    for (const fn of [personenFunction, subsetPersonenFunction, partnerFilterPersonenFunction]) {
+      fn.addEnvironment('CERT_BINDING_MODE', this.configuration.certBindingCheck ?? 'log-only');
+    }
+
     // Certificate revocation check (CRL), behind the revocationCheck feature flag (off by default)
     this.revocationCheck(
       [personenFunction, subsetPersonenFunction, partnerFilterPersonenFunction],
@@ -209,9 +214,16 @@ export class ApiStack extends Stack {
     requestFunctions.forEach(requestFunction => requestFunction.addToRolePolicy(metricsPolicy));
 
     // Refresh when certificates are added/removed, so a new certificate does not have to wait for the daily run.
-    crlFetchFunction.addEventSource(new S3EventSourceV2(certificateStorage, {
-      events: [EventType.OBJECT_CREATED, EventType.OBJECT_REMOVED],
-    }));
+    const bucketChangeRule = new Rule(this, 'crl-fetch-on-certificate-change-rule', {
+      description: 'Trigger the CRL fetch lambda when a certificate is added to or removed from the certificate bucket',
+      enabled: mode !== 'off',
+      eventPattern: {
+        source: ['aws.s3'],
+        detailType: ['Object Created', 'Object Deleted'],
+        detail: { bucket: { name: [certificateStorage.bucketName] } },
+      },
+    });
+    bucketChangeRule.addTarget(new LambdaFunction(crlFetchFunction));
 
     // Daily refresh (only enabled when the feature flag is on)
     const dailyRule = new Rule(this, 'crl-fetch-daily-rule', {
@@ -505,6 +517,9 @@ export class ApiStack extends Stack {
    */
   private certificateStorage() {
     const certificateStorage = new Bucket(this, 'certificate-storage', {
+      // Also publish object events to EventBridge (used by the CRL fetch lambda). This does not overlap with the
+      // regular S3 notification to the certificate function.
+      eventBridgeEnabled: true,
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
