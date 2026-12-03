@@ -56,6 +56,9 @@
           "spawn": "bundle:personen/personen.lambda"
         },
         {
+          "spawn": "bundle:revocation/crlfetch.lambda"
+        },
+        {
           "spawn": "bundle:personen/partner-filter/partner-filter.lambda"
         },
         {
@@ -150,6 +153,24 @@
       "steps": [
         {
           "exec": "esbuild --bundle src/personen/subset/subset.lambda.ts --target=\"node24\" --platform=\"node\" --outfile=\"assets/personen/subset/subset.lambda/index.js\" --tsconfig=\"tsconfig.dev.json\" --external:@aws-sdk/* --watch"
+        }
+      ]
+    },
+    "bundle:revocation/crlfetch.lambda": {
+      "name": "bundle:revocation/crlfetch.lambda",
+      "description": "Create a JavaScript bundle from src/revocation/crlfetch.lambda.ts",
+      "steps": [
+        {
+          "exec": "esbuild --bundle src/revocation/crlfetch.lambda.ts --target=\"node24\" --platform=\"node\" --outfile=\"assets/revocation/crlfetch.lambda/index.js\" --tsconfig=\"tsconfig.dev.json\" --external:@aws-sdk/*"
+        }
+      ]
+    },
+    "bundle:revocation/crlfetch.lambda:watch": {
+      "name": "bundle:revocation/crlfetch.lambda:watch",
+      "description": "Continuously update the JavaScript bundle from src/revocation/crlfetch.lambda.ts",
+      "steps": [
+        {
+          "exec": "esbuild --bundle src/revocation/crlfetch.lambda.ts --target=\"node24\" --platform=\"node\" --outfile=\"assets/revocation/crlfetch.lambda/index.js\" --tsconfig=\"tsconfig.dev.json\" --external:@aws-sdk/* --watch"
         }
       ]
     },
@@ -404,7 +425,7 @@
           "exec": "npm install"
         },
         {
-          "exec": "npm update @stylistic/eslint-plugin @types/jest @types/node @typescript-eslint/eslint-plugin @typescript-eslint/parser aws-cdk aws-sdk-client-mock commit-and-tag-version esbuild eslint-import-resolver-typescript eslint-plugin-import eslint jest jest-aws-client-mock jest-junit projen ts-jest ts-node typescript @aws-lambda-powertools/logger @aws-lambda-powertools/tracer @aws-sdk/client-apigatewayv2 @aws-sdk/client-cloudwatch @aws-sdk/client-dynamodb @aws-sdk/client-s3 @aws-sdk/lib-dynamodb @gemeentenijmegen/aws-constructs @gemeentenijmegen/projen-project-type @gemeentenijmegen/utils @types/aws-lambda aws-cdk-lib constructs dotenv https node-fetch"
+          "exec": "npm update @stylistic/eslint-plugin @types/jest @types/node @typescript-eslint/eslint-plugin @typescript-eslint/parser aws-cdk aws-sdk-client-mock commit-and-tag-version esbuild eslint-import-resolver-typescript eslint-plugin-import eslint jest jest-aws-client-mock jest-junit projen ts-jest ts-node typescript @aws-lambda-powertools/logger @aws-lambda-powertools/tracer @aws-sdk/client-apigatewayv2 @aws-sdk/client-cloudwatch @aws-sdk/client-dynamodb @aws-sdk/client-s3 @aws-sdk/lib-dynamodb @gemeentenijmegen/aws-constructs @gemeentenijmegen/projen-project-type @gemeentenijmegen/utils @peculiar/x509 @types/aws-lambda aws-cdk-lib constructs dotenv https node-fetch reflect-metadata"
         },
         {
           "exec": "npx projen"

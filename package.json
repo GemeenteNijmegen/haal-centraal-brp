@@ -14,6 +14,8 @@
     "bundle:personen/personen.lambda:watch": "projen bundle:personen/personen.lambda:watch",
     "bundle:personen/subset/subset.lambda": "projen bundle:personen/subset/subset.lambda",
     "bundle:personen/subset/subset.lambda:watch": "projen bundle:personen/subset/subset.lambda:watch",
+    "bundle:revocation/crlfetch.lambda": "projen bundle:revocation/crlfetch.lambda",
+    "bundle:revocation/crlfetch.lambda:watch": "projen bundle:revocation/crlfetch.lambda:watch",
     "clobber": "projen clobber",
     "compile": "projen compile",
     "default": "projen default",
@@ -69,12 +71,14 @@
     "@gemeentenijmegen/aws-constructs": "^0.0.52",
     "@gemeentenijmegen/projen-project-type": "^1.13.0",
     "@gemeentenijmegen/utils": "^0.0.38",
+    "@peculiar/x509": "1.14.3",
     "@types/aws-lambda": "^8.10.161",
     "aws-cdk-lib": "^2.1.0",
     "constructs": "^10.5.1",
     "dotenv": "^16.6.1",
     "https": "^1.0.0",
-    "node-fetch": "^3.3.2"
+    "node-fetch": "^3.3.2",
+    "reflect-metadata": "0.2.2"
   },
   "devEngines": {
     "packageManager": {

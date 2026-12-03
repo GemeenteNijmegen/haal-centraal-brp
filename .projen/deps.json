@@ -124,6 +124,11 @@
       "type": "runtime"
     },
     {
+      "name": "@peculiar/x509",
+      "version": "1.14.3",
+      "type": "runtime"
+    },
+    {
       "name": "@types/aws-lambda",
       "type": "runtime"
     },
@@ -147,6 +152,11 @@
     },
     {
       "name": "node-fetch",
+      "type": "runtime"
+    },
+    {
+      "name": "reflect-metadata",
+      "version": "0.2.2",
       "type": "runtime"
     }
   ],

@@ -5,10 +5,11 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Subsegment } from 'aws-xray-sdk-core';
 import { callHaalCentraal } from '../callHaalCentraal';
 import { checkCertificateBinding, computeClientCertFingerprint, extractClientCertPem } from '../certBinding';
+import { checkCertificateRevocation } from '../certRevocation';
 import { initSecrets, PersonenSecrets } from '../initSecrets';
 import { getApplicationProfile, validateFields } from '../validateFields';
 import { createErrorResponse } from './errors/error-response';
-import { EndpointNotFoundError, HaalCentraalError, InvalidApplicationProfileError, InvalidBsnError, InvalidResourcePathError, MissingBsnError, NoPersonDataError } from './errors/subset-errors';
+import { CertificateNotAcceptedError, EndpointNotFoundError, HaalCentraalError, InvalidApplicationProfileError, InvalidBsnError, InvalidResourcePathError, MissingBsnError, NoPersonDataError } from './errors/subset-errors';
 import { SubsetHandlerFactory } from './handlers/subset-handler-factory';
 
 let secrets: PersonenSecrets;
@@ -57,6 +58,11 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
       apiKeyId,
     });
 
+    // Certificate revocation check (CRL), controlled by the REVOCATION_MODE feature flag (off / log-only / enforce).
+    const revocation = await checkCertificateRevocation({ clientCertPem, profileName: profile.name, apiKeyId });
+    if (!revocation.allowed) {
+      throw new CertificateNotAcceptedError();
+    }
 
     const bsn = getBSNFromHeader(event);
 

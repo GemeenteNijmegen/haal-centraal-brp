@@ -1,3 +1,4 @@
+import { RevocationMode } from './revocation/mode';
 import { Statics } from './Statics';
 
 /**
@@ -54,6 +55,15 @@ export interface Configuration {
    */
   tracing?: boolean;
 
+  /**
+   * Feature flag for the client certificate revocation check (CRL).
+   *
+   * - off (default): nothing changes, no checks and no schedule
+   * - log-only: statuses are fetched and checked, mismatches are logged and measured, requests are never blocked
+   * - enforce: revoked (or unverifiable) certificates are rejected with a 403
+   */
+  revocationCheck?: RevocationMode;
+
 }
 
 
@@ -64,6 +74,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpDevEnvironment,
     devMode: true,
     tracing: true,
+    revocationCheck: 'log-only',
   },
   acceptance: {
     branch: 'acceptance',
