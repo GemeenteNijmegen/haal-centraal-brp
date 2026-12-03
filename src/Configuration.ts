@@ -1,3 +1,4 @@
+import { CertBindingMode } from './personen/bindingMode';
 import { RevocationMode } from './revocation/mode';
 import { Statics } from './Statics';
 
@@ -64,6 +65,15 @@ export interface Configuration {
    */
   revocationCheck?: RevocationMode;
 
+  /**
+   * Feature flag for the certificate-to-API-key binding check.
+   *
+   * - off: the check is skipped
+   * - log-only (default): mismatches are logged and measured, requests are never blocked
+   * - enforce: a mismatch is rejected with a 403
+   */
+  certBindingCheck?: CertBindingMode;
+
 }
 
 
@@ -75,6 +85,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     devMode: true,
     tracing: true,
     revocationCheck: 'log-only',
+    certBindingCheck: 'log-only',
   },
   acceptance: {
     branch: 'acceptance',
@@ -82,6 +93,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpAccpEnvironment,
     devMode: false,
     tracing: true,
+    certBindingCheck: 'log-only',
   },
   main: {
     branch: 'main',
@@ -89,6 +101,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpProdEnvironment,
     devMode: false,
     tracing: true,
+    certBindingCheck: 'log-only',
   },
 };
 

@@ -52,6 +52,33 @@ describe('revocation check feature flag', () => {
     expect(withMode.every(env => env.REVOCATION_MODE === 'log-only')).toBe(true);
   });
 
+  it('never configures overlapping S3 notifications on a bucket (S3 rejects this at deploy time)', () => {
+    const template = synth('log-only');
+
+    const notifications = Object.values(template.findResources('Custom::S3BucketNotifications'));
+    expect(notifications.length).toBeGreaterThan(0);
+    for (const notification of notifications as any[]) {
+      const lambdaConfigs = notification.Properties.NotificationConfiguration.LambdaFunctionConfigurations ?? [];
+      const events = lambdaConfigs.flatMap((config: any) => config.Events);
+      expect(new Set(events).size).toBe(events.length);
+    }
+  });
+
+  it('triggers the CRL fetch lambda on certificate changes via EventBridge, disabled when the flag is off', () => {
+    const pattern = {
+      EventPattern: {
+        'source': ['aws.s3'],
+        'detail-type': ['Object Created', 'Object Deleted'],
+      },
+    };
+
+    synth('log-only').hasResourceProperties('AWS::Events::Rule', { ...pattern, State: 'ENABLED' });
+    synth('off').hasResourceProperties('AWS::Events::Rule', { ...pattern, State: 'DISABLED' });
+    synth('off').hasResourceProperties('Custom::S3BucketNotifications', {
+      NotificationConfiguration: Match.objectLike({ EventBridgeConfiguration: {} }),
+    });
+  });
+
   it('creates the revocation table with TTL and the alarms', () => {
     const template = synth();
 
