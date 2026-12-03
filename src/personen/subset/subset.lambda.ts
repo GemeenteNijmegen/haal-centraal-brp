@@ -4,7 +4,7 @@ import { Bsn } from '@gemeentenijmegen/utils';
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import type { Subsegment } from 'aws-xray-sdk-core';
 import { callHaalCentraal } from '../callHaalCentraal';
-import { checkCertificateBinding, computeClientCertFingerprint, extractClientCertPem } from '../certBinding';
+import { checkCertificateBinding, computeClientCertFingerprint, extractClientCertPem, isBindingRejected } from '../certBinding';
 import { checkCertificateRevocation } from '../certRevocation';
 import { initSecrets, PersonenSecrets } from '../initSecrets';
 import { getApplicationProfile, validateFields } from '../validateFields';
@@ -48,15 +48,18 @@ export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayPr
     const profile = await getApplicationProfile(apiKey);
     profileName = getProfileName(profile);
 
-    // LOG-ONLY certificate-to-API-key binding check (does not affect control flow).
+    // Certificate-to-API-key binding check, controlled by CERT_BINDING_MODE (off / log-only / enforce).
     const clientCertPem = extractClientCertPem(event);
     const fingerprint = computeClientCertFingerprint(clientCertPem);
-    await checkCertificateBinding({
+    const bindingMatched = await checkCertificateBinding({
       fingerprint,
       allowedFingerprints: profile.fingerprints,
       profileName: profile.name,
       apiKeyId,
     });
+    if (isBindingRejected(bindingMatched)) {
+      throw new CertificateNotAcceptedError();
+    }
 
     // Certificate revocation check (CRL), controlled by the REVOCATION_MODE feature flag (off / log-only / enforce).
     const revocation = await checkCertificateRevocation({ clientCertPem, profileName: profile.name, apiKeyId });
