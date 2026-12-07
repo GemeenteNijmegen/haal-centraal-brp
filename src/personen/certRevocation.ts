@@ -60,13 +60,12 @@ export async function checkCertificateRevocation(args: RevocationCheckArgs): Pro
 
   const outcome = await determineOutcome(args.clientCertPem);
 
-  if (!PASS_OUTCOMES.includes(outcome)) {
-    logger.warn('Certificate revocation check', {
-      application: args.profileName,
-      apiKeyId: args.apiKeyId,
-      outcome,
-      mode,
-    });
+  const logDetails = { application: args.profileName, apiKeyId: args.apiKeyId, outcome, mode };
+  if (PASS_OUTCOMES.includes(outcome)) {
+    // Debug only, so the check is visible in dev (debug logging) but silent in production.
+    logger.debug('Certificate revocation check', logDetails);
+  } else {
+    logger.warn('Certificate revocation check', logDetails);
     await emitMetric(outcome === 'revoked' ? 'RevokedCertificatePresented' : 'RevocationCheckUnavailable', args.profileName);
   }
 
