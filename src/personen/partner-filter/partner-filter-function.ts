@@ -17,7 +17,7 @@ export class PartnerFilterFunction extends lambda.Function {
     super(scope, id, {
       description: 'src/personen/partner-filter/partner-filter.lambda.ts',
       ...props,
-      runtime: new lambda.Runtime('nodejs24.x', lambda.RuntimeFamily.NODEJS),
+      runtime: new lambda.Runtime('nodejs24.x', lambda.RuntimeFamily.NODEJS, { supportsInlineCode: true }),
       handler: 'index.handler',
       code: lambda.Code.fromAsset(path.join(__dirname, '../../../assets/personen/partner-filter/partner-filter.lambda')),
     });
