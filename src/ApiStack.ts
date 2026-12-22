@@ -7,7 +7,6 @@ import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import { ManagedPolicy, PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { ApplicationLogLevel, Function as LambdaFunctionBase, LoggingFormat, SystemLogLevel, Tracing } from 'aws-cdk-lib/aws-lambda';
-import { ApplicationLogLevel, Function, LoggingFormat, SystemLogLevel, Tracing } from 'aws-cdk-lib/aws-lambda';
 import { S3EventSourceV2 } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { ARecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { ApiGateway } from 'aws-cdk-lib/aws-route53-targets';
@@ -548,7 +547,7 @@ export class ApiStack extends Stack {
    * @param auditLogTable Audit log table
    * @param bsnHashSalt Secret containing the BSN hash salt
    */
-  private addAuditLog(requestFunction: Function, auditLogTable: Table, bsnHashSalt: ISecret) {
+  private addAuditLog(requestFunction: LambdaFunctionBase, auditLogTable: Table, bsnHashSalt: ISecret) {
     requestFunction.addEnvironment('AUDIT_LOG_TABLE_NAME', auditLogTable.tableName);
     requestFunction.addEnvironment('BSN_HASH_SALT_ARN', bsnHashSalt.secretArn);
     requestFunction.addEnvironment('ENFORCE_AUDIT_LOG_HEADERS', this.configuration.enforceAuditLogHeaders ? 'true' : 'false');

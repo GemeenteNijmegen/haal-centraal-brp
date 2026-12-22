@@ -2,9 +2,9 @@ import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwat
 import { BatchWriteItemCommand, DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { APIGatewayProxyEvent } from 'aws-lambda';
 import { mockClient } from 'aws-sdk-client-mock';
-import { AuditLog } from '../../auditLog';
 import { revocationKeyForCertificate } from '../../../revocation/revocationCommon';
 import { TestCa } from '../../../revocation/test/pki';
+import { AuditLog } from '../../auditLog';
 import { callHaalCentraal } from '../../callHaalCentraal';
 import { SubsetHandlerFactory } from '../handlers/subset-handler-factory';
 
@@ -745,7 +745,6 @@ describe('subset lambda handler', () => {
       expect(writtenItems()).toHaveLength(0);
     });
   });
-});
 
 
   describe('certificate revocation feature flag', () => {
