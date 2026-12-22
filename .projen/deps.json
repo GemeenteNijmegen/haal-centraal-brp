@@ -7,10 +7,12 @@
     },
     {
       "name": "@types/jest",
+      "version": "^30",
       "type": "build"
     },
     {
       "name": "@types/node",
+      "version": "ts6.0",
       "type": "build"
     },
     {
@@ -34,7 +36,7 @@
     },
     {
       "name": "commit-and-tag-version",
-      "version": "^12",
+      "version": "^13",
       "type": "build"
     },
     {
@@ -55,10 +57,6 @@
       "type": "build"
     },
     {
-      "name": "jest",
-      "type": "build"
-    },
-    {
       "name": "jest-aws-client-mock",
       "type": "build"
     },
@@ -68,11 +66,17 @@
       "type": "build"
     },
     {
+      "name": "jest",
+      "version": "^30",
+      "type": "build"
+    },
+    {
       "name": "projen",
       "type": "build"
     },
     {
       "name": "ts-jest",
+      "version": "^29",
       "type": "build"
     },
     {
@@ -81,6 +85,7 @@
     },
     {
       "name": "typescript",
+      "version": "~6.0.0",
       "type": "build"
     },
     {
@@ -124,6 +129,11 @@
       "type": "runtime"
     },
     {
+      "name": "@peculiar/x509",
+      "version": "1.14.3",
+      "type": "runtime"
+    },
+    {
       "name": "@types/aws-lambda",
       "type": "runtime"
     },
@@ -147,6 +157,11 @@
     },
     {
       "name": "node-fetch",
+      "type": "runtime"
+    },
+    {
+      "name": "reflect-metadata",
+      "version": "0.2.2",
       "type": "runtime"
     }
   ],

@@ -11,6 +11,8 @@ const project = new GemeenteNijmegenCdkApp({
     '@aws-sdk/client-cloudwatch',
     '@aws-sdk/lib-dynamodb',
     '@aws-sdk/client-dynamodb',
+    '@peculiar/x509@1.14.3',
+    'reflect-metadata@0.2.2',
     'https',
     'node-fetch',
     'dotenv',
@@ -27,6 +29,17 @@ const project = new GemeenteNijmegenCdkApp({
     workflowOptions: {
       branches: ['development'],
       labels: ['auto-merge'],
+    },
+  },
+  // @peculiar/x509 ships type definitions that reference DOM WebCrypto types (not part of the node lib)
+  tsconfigDev: {
+    compilerOptions: {
+      skipLibCheck: true,
+    },
+  },
+  tsconfig: {
+    compilerOptions: {
+      skipLibCheck: true,
     },
   },
   jestOptions: {
