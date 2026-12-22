@@ -14,7 +14,12 @@
   "parserOptions": {
     "ecmaVersion": 2018,
     "sourceType": "module",
-    "project": "./tsconfig.dev.json"
+    "projectService": {
+      "allowDefaultProject": [
+        ".projenrc.js"
+      ],
+      "defaultProject": "./tsconfig.json"
+    }
   },
   "extends": [
     "plugin:import/typescript"
@@ -29,7 +34,7 @@
     "import/resolver": {
       "node": {},
       "typescript": {
-        "project": "./tsconfig.dev.json",
+        "project": "./tsconfig.json",
         "alwaysTryTypes": true
       }
     }
@@ -40,6 +45,12 @@
     "node_modules/",
     "*.generated.ts",
     "coverage",
+    "src/certmetrics/certmetrics-function.ts",
+    "src/certs/certificates-function.ts",
+    "src/personen/personen-function.ts",
+    "src/revocation/crlfetch-function.ts",
+    "src/personen/partner-filter/partner-filter-function.ts",
+    "src/personen/subset/subset-function.ts",
     "!.projenrc.js"
   ],
   "rules": {
@@ -157,7 +168,8 @@
           "src/personen/personen.lambda.ts",
           "src/revocation/crlfetch.lambda.ts",
           "src/personen/partner-filter/partner-filter.lambda.ts",
-          "src/personen/subset/subset.lambda.ts"
+          "src/personen/subset/subset.lambda.ts",
+          ".projenrc.js"
         ],
         "optionalDependencies": false,
         "peerDependencies": true
