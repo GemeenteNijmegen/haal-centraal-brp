@@ -2,6 +2,8 @@ import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwat
 import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { APIGatewayProxyEvent } from 'aws-lambda';
 import { mockClient } from 'aws-sdk-client-mock';
+import { revocationKeyForCertificate } from '../../../revocation/revocationCommon';
+import { TestCa } from '../../../revocation/test/pki';
 import { callHaalCentraal } from '../../callHaalCentraal';
 import { SubsetHandlerFactory } from '../handlers/subset-handler-factory';
 
@@ -630,4 +632,72 @@ describe('subset lambda handler', () => {
     });
   });
 
+
+  describe('certificate revocation feature flag', () => {
+    let revokedCertPem: string;
+
+    beforeAll(async () => {
+      const ca = await TestCa.create();
+      const leaf = await ca.issueLeaf('30');
+      revokedCertPem = leaf.toString('pem');
+      revocationKey = revocationKeyForCertificate(leaf);
+    });
+    let revocationKey: string;
+
+    const revocationStatus = (status: 'good' | 'revoked') => {
+      ddbMock.on(GetItemCommand, { TableName: 'RevocationTable' }).resolves({
+        Item: {
+          id: { S: revocationKey },
+          status: { S: status },
+          validUntil: { N: String(Math.floor(Date.now() / 1000) + 3600) },
+        },
+      });
+    };
+
+    beforeEach(() => {
+      process.env.REVOCATION_TABLE_NAME = 'RevocationTable';
+      setupGetItemResponse(['burgerservicenummer', 'leeftijd'], 'ApiKeyTest');
+      revocationStatus('revoked');
+      setupHaalCentraalResponse();
+    });
+
+    afterEach(() => {
+      delete process.env.REVOCATION_MODE;
+      delete process.env.REVOCATION_TABLE_NAME;
+    });
+
+    it('ignores revocation completely when the flag is off (default)', async () => {
+      const result = await handler(createValidEvent({ clientCertPem: revokedCertPem }));
+
+      expect(result.statusCode).toBe(200);
+      expect(ddbMock.commandCalls(GetItemCommand).filter(call => call.args[0].input.TableName === 'RevocationTable')).toHaveLength(0);
+    });
+
+    it('lets a revoked certificate through in log-only mode', async () => {
+      process.env.REVOCATION_MODE = 'log-only';
+
+      const result = await handler(createValidEvent({ clientCertPem: revokedCertPem }));
+
+      expect(result.statusCode).toBe(200);
+    });
+
+    it('rejects a revoked certificate with 403 in enforce mode and never calls Haal Centraal', async () => {
+      process.env.REVOCATION_MODE = 'enforce';
+
+      const result = await handler(createValidEvent({ clientCertPem: revokedCertPem }));
+
+      expect(result.statusCode).toBe(403);
+      expect(JSON.parse(result.body).error).toBe('Client certificate not accepted');
+      expect(mockCallHaalCentraal).not.toHaveBeenCalled();
+    });
+
+    it('accepts a certificate that is not revoked in enforce mode', async () => {
+      process.env.REVOCATION_MODE = 'enforce';
+      revocationStatus('good');
+
+      const result = await handler(createValidEvent({ clientCertPem: revokedCertPem }));
+
+      expect(result.statusCode).toBe(200);
+    });
+  });
 });

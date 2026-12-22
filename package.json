@@ -3,6 +3,7 @@
   "scripts": {
     "build": "projen build",
     "bump": "projen bump",
+    "bump:releasable-commits": "projen bump:releasable-commits",
     "bundle": "projen bundle",
     "bundle:certmetrics/certmetrics.lambda": "projen bundle:certmetrics/certmetrics.lambda",
     "bundle:certmetrics/certmetrics.lambda:watch": "projen bundle:certmetrics/certmetrics.lambda:watch",
@@ -14,6 +15,9 @@
     "bundle:personen/personen.lambda:watch": "projen bundle:personen/personen.lambda:watch",
     "bundle:personen/subset/subset.lambda": "projen bundle:personen/subset/subset.lambda",
     "bundle:personen/subset/subset.lambda:watch": "projen bundle:personen/subset/subset.lambda:watch",
+    "bundle:revocation/crlfetch.lambda": "projen bundle:revocation/crlfetch.lambda",
+    "bundle:revocation/crlfetch.lambda:watch": "projen bundle:revocation/crlfetch.lambda:watch",
+    "cfn-lint": "projen cfn-lint",
     "clobber": "projen clobber",
     "compile": "projen compile",
     "default": "projen default",
@@ -39,42 +43,44 @@
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^2",
-    "@types/jest": "^29.5.14",
-    "@types/node": "^18",
+    "@types/jest": "^30",
+    "@types/node": "ts6.0",
     "@typescript-eslint/eslint-plugin": "^8",
     "@typescript-eslint/parser": "^8",
     "aws-cdk": "^2",
     "aws-sdk-client-mock": "^4.1.0",
-    "commit-and-tag-version": "^12",
-    "esbuild": "^0.28.0",
+    "commit-and-tag-version": "^13",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-import-resolver-typescript": "^3.10.1",
     "eslint-plugin-import": "^2.32.0",
-    "jest": "^29.7.0",
+    "jest": "^30",
     "jest-aws-client-mock": "^0.0.26",
     "jest-junit": "^17",
-    "projen": "^0.99.65",
-    "ts-jest": "^29.4.11",
+    "projen": "^0.105.44",
+    "ts-jest": "^29",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "~6.0.0"
   },
   "dependencies": {
-    "@aws-lambda-powertools/logger": "^2.33.1",
-    "@aws-lambda-powertools/tracer": "^2.33.1",
-    "@aws-sdk/client-apigatewayv2": "^3.1053.0",
-    "@aws-sdk/client-cloudwatch": "^3.1053.0",
-    "@aws-sdk/client-dynamodb": "^3.1053.0",
-    "@aws-sdk/client-s3": "^3.1053.0",
-    "@aws-sdk/lib-dynamodb": "^3.1053.0",
-    "@gemeentenijmegen/aws-constructs": "^0.0.52",
-    "@gemeentenijmegen/projen-project-type": "^1.13.0",
+    "@aws-lambda-powertools/logger": "^2.37.0",
+    "@aws-lambda-powertools/tracer": "^2.37.0",
+    "@aws-sdk/client-apigatewayv2": "^3.1195.0",
+    "@aws-sdk/client-cloudwatch": "^3.1195.0",
+    "@aws-sdk/client-dynamodb": "^3.1195.0",
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/lib-dynamodb": "^3.1195.0",
+    "@gemeentenijmegen/aws-constructs": "^0.0.59",
+    "@gemeentenijmegen/projen-project-type": "^1.16.7",
     "@gemeentenijmegen/utils": "^0.0.38",
-    "@types/aws-lambda": "^8.10.161",
+    "@peculiar/x509": "1.14.3",
+    "@types/aws-lambda": "^8.10.166",
     "aws-cdk-lib": "^2.1.0",
     "constructs": "^10.5.1",
     "dotenv": "^16.6.1",
     "https": "^1.0.0",
-    "node-fetch": "^3.3.2"
+    "node-fetch": "^3.3.2",
+    "reflect-metadata": "0.2.2"
   },
   "devEngines": {
     "packageManager": {
@@ -128,7 +134,7 @@
       "^.+\\.[t]sx?$": [
         "ts-jest",
         {
-          "tsconfig": "tsconfig.dev.json"
+          "tsconfig": "test/tsconfig.json"
         }
       ]
     }

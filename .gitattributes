@@ -10,6 +10,7 @@
 /.github/workflows/emergency.yml linguist-generated
 /.github/workflows/pull-request-lint.yml linguist-generated
 /.github/workflows/release.yml linguist-generated
+/.github/workflows/self-mutation.yml linguist-generated
 /.github/workflows/upgrade-development.yml linguist-generated
 /.gitignore linguist-generated
 /.npmignore linguist-generated
@@ -27,5 +28,6 @@
 /src/personen/partner-filter/partner-filter-function.ts linguist-generated
 /src/personen/personen-function.ts linguist-generated
 /src/personen/subset/subset-function.ts linguist-generated
-/tsconfig.dev.json linguist-generated linguist-language=JSON-with-Comments
+/src/revocation/crlfetch-function.ts linguist-generated
+/test/tsconfig.json linguist-generated linguist-language=JSON-with-Comments
 /tsconfig.json linguist-generated linguist-language=JSON-with-Comments

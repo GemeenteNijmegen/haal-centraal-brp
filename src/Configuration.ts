@@ -1,3 +1,5 @@
+import { CertBindingMode } from './personen/bindingMode';
+import { RevocationMode } from './revocation/mode';
 import { Statics } from './Statics';
 
 /**
@@ -54,6 +56,24 @@ export interface Configuration {
    */
   tracing?: boolean;
 
+  /**
+   * Feature flag for the client certificate revocation check (CRL).
+   *
+   * - off (default): nothing changes, no checks and no schedule
+   * - log-only: statuses are fetched and checked, mismatches are logged and measured, requests are never blocked
+   * - enforce: revoked (or unverifiable) certificates are rejected with a 403
+   */
+  revocationCheck?: RevocationMode;
+
+  /**
+   * Feature flag for the certificate-to-API-key binding check.
+   *
+   * - off: the check is skipped
+   * - log-only (default): mismatches are logged and measured, requests are never blocked
+   * - enforce: a mismatch is rejected with a 403
+   */
+  certBindingCheck?: CertBindingMode;
+
 }
 
 
@@ -64,6 +84,8 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpDevEnvironment,
     devMode: true,
     tracing: true,
+    revocationCheck: 'log-only',
+    certBindingCheck: 'log-only',
   },
   acceptance: {
     branch: 'acceptance',
@@ -71,6 +93,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpAccpEnvironment,
     devMode: false,
     tracing: true,
+    certBindingCheck: 'log-only',
   },
   main: {
     branch: 'main',
@@ -78,6 +101,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     deploymentEnvironment: Statics.gnHaalCentraalBrpProdEnvironment,
     devMode: false,
     tracing: true,
+    certBindingCheck: 'log-only',
   },
 };
 
