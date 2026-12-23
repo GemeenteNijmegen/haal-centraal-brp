@@ -4,6 +4,7 @@ import { CloudWatchClient, PutMetricDataCommand, StandardUnit } from '@aws-sdk/c
 import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { X509Certificate, X509Crl } from '@peculiar/x509';
+import { DAY_SECONDS } from '../utils/dateUtil';
 import { parseRevocationMode } from './mode';
 import {
   getCrlUrls,
@@ -23,7 +24,7 @@ const logger = new Logger({ serviceName: 'HaalCentraal' });
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-const ITEM_TTL_AFTER_VALID_UNTIL_SECONDS = 30 * 24 * 60 * 60;
+const ITEM_TTL_AFTER_VALID_UNTIL_SECONDS = 30 * DAY_SECONDS;
 
 /**
  * Daily (and on certificate bucket changes) refresh of the revocation status of all leaf certificates

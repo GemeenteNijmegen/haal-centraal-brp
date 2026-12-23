@@ -3,6 +3,7 @@ import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { X509Certificate } from '@peculiar/x509';
 import { mockClient } from 'aws-sdk-client-mock';
+import { SECOND_MS } from '../../utils/dateUtil';
 import { handler } from '../crlfetch.lambda';
 import { revocationKeyForCertificate } from '../revocationCommon';
 import { createSelfSignedLeaf, CRL_URL, ISSUER_URL, TestCa, toBytes } from './pki';
@@ -152,7 +153,7 @@ describe('crlfetch lambda', () => {
     const ca = await TestCa.create();
     const leaf = await ca.issueLeaf('16');
     bucketContains(leaf);
-    const expired = await ca.issueCrl([], { nextUpdate: new Date(Date.now() - 1000) });
+    const expired = await ca.issueCrl([], { nextUpdate: new Date(Date.now() - SECOND_MS) });
     serve({ [CRL_URL]: respond(toBytes(expired)), [ISSUER_URL]: respond(toBytes(ca.certificate)) });
 
     await handler({});

@@ -4,14 +4,15 @@ import { X509Certificate } from '@peculiar/x509';
 import { mockClient } from 'aws-sdk-client-mock';
 import { revocationKeyForCertificate } from '../../revocation/revocationCommon';
 import { createSelfSignedLeaf, TestCa } from '../../revocation/test/pki';
+import { daysFromNow, hoursFromNow, toEpochSeconds } from '../../utils/dateUtil';
 import { checkCertificateRevocation } from '../certRevocation';
 
 const dynamoMock = mockClient(DynamoDBClient);
 const cloudWatchMock = mockClient(CloudWatchClient);
 
 const baseArgs = { profileName: 'TestApp', apiKeyId: 'key-id' };
-const inOneDay = () => String(Math.floor(Date.now() / 1000) + 24 * 60 * 60);
-const oneHourAgo = () => String(Math.floor(Date.now() / 1000) - 60 * 60);
+const inOneDay = () => String(toEpochSeconds(daysFromNow(1)));
+const oneHourAgo = () => String(toEpochSeconds(hoursFromNow(-1)));
 
 function statusInTable(cert: X509Certificate, status: 'good' | 'revoked', validUntil: string = inOneDay()) {
   dynamoMock.on(GetItemCommand, { Key: { id: { S: revocationKeyForCertificate(cert) } } }).resolves({
