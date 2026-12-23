@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Logger } from '@aws-lambda-powertools/logger';
 import { CloudWatchClient, PutMetricDataCommand, StandardUnit } from '@aws-sdk/client-cloudwatch';
 import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
@@ -17,6 +18,7 @@ import {
 const s3client = new S3Client({ region: 'eu-central-1' });
 const dynamodb = new DynamoDBClient();
 const cloudwatch = new CloudWatchClient({ region: 'eu-central-1' });
+const logger = new Logger({ serviceName: 'HaalCentraal' });
 
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
@@ -36,15 +38,15 @@ const ITEM_TTL_AFTER_VALID_UNTIL_SECONDS = 30 * 24 * 60 * 60;
  * usable until the nextUpdate of the last good CRL and is rejected by the request check after that.
  */
 export async function handler(event?: any): Promise<any> {
-  console.log('Received event:', JSON.stringify(event ?? {}));
+  logger.debug('Received event', { event: event ?? {} });
   const mode = parseRevocationMode(process.env.REVOCATION_MODE);
   if (mode === 'off') {
-    console.log('Revocation check is switched off, nothing to do.');
+    logger.info('Revocation check is switched off, nothing to do.');
     return { statusCode: 200, body: JSON.stringify({ mode, message: 'disabled' }) };
   }
 
   const leaves = await getLeafCertificates();
-  console.log(`Found ${leaves.length} leaf certificate(s) with a CRL URL`);
+  logger.info('Found leaf certificates with a CRL URL', { count: leaves.length });
 
   const crls = new Map<string, Promise<X509Crl>>();
   const issuers = new Map<string, Promise<X509Certificate>>();
@@ -60,13 +62,13 @@ export async function handler(event?: any): Promise<any> {
       await storeStatus(status);
       if (status.status === 'revoked') {
         revoked++;
-        console.error(`Certificate is REVOKED according to its CRL. Subject: ${status.subject}, CRL: ${status.crlUrl}`);
+        logger.error('Certificate is REVOKED according to its CRL', { subject: status.subject, crlUrl: status.crlUrl });
       } else {
         good++;
       }
     } catch (error) {
       failed++;
-      console.error(`Unable to determine revocation status for ${leaf.subject}`, error);
+      logger.error('Unable to determine revocation status', { subject: leaf.subject, error });
     }
   }
 
@@ -74,7 +76,7 @@ export async function handler(event?: any): Promise<any> {
     await emitMetric('RevocationCheckUnavailable', failed);
   }
 
-  console.log(`Revocation refresh done. good=${good} revoked=${revoked} failed=${failed}`);
+  logger.info('Revocation refresh done', { mode, good, revoked, failed });
   return { statusCode: 200, body: JSON.stringify({ mode, good, revoked, failed }) };
 }
 
@@ -211,7 +213,7 @@ async function getLeafCertificates(): Promise<X509Certificate[]> {
           }
         }
       } catch (error) {
-        console.error(`Unable to read certificate ${object.Key} from ${bucket}`, error);
+        logger.error('Unable to read certificate from bucket', { key: object.Key, bucket, error });
       }
     }
     continuationToken = list.IsTruncated ? list.NextContinuationToken : undefined;
@@ -243,6 +245,6 @@ async function emitMetric(metricName: string, value: number): Promise<void> {
       MetricData: [{ MetricName: metricName, Value: value, Unit: StandardUnit.Count, Timestamp: new Date() }],
     }));
   } catch (error) {
-    console.error('Error sending revocation metric to CloudWatch', error);
+    logger.error('Error sending revocation metric to CloudWatch', { error });
   }
 }

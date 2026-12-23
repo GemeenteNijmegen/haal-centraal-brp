@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { Logger } from '@aws-lambda-powertools/logger';
 import { ApiGatewayV2Client, GetDomainNameCommand, GetDomainNameCommandOutput, UpdateDomainNameCommand } from '@aws-sdk/client-apigatewayv2';
 import { GetObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 
@@ -8,36 +9,37 @@ const s3client = new S3Client({ region: 'eu-central-1' });
 const bucketName = process.env.CERT_BUCKET_NAME ?? '';
 const truststoreBucketName = process.env.TRUSTSTORE_BUCKET_NAME ?? '';
 const domainName = process.env.CUSTOM_DOMAIN_NAME ?? '';
+const logger = new Logger({ serviceName: 'HaalCentraal' });
 
 export async function handler(event: any): Promise<any> {
-  console.log('Updating truststore...');
-  console.log('Received event:', JSON.stringify(event, null, 2));
+  logger.info('Updating truststore...');
+  logger.debug('Received event', { event });
 
   try {
     const certificates = await getCertificates();
-    console.log('Retrieved certificates from S3');
+    logger.info('Retrieved certificates from S3', { count: certificates.length });
 
     if (certificates.length === 0) {
       throw new Error('No certificates found');
     }
 
     const pemFilePath = await buildNewTruststore(certificates);
-    console.log('New truststore built');
+    logger.info('New truststore built');
 
     const domainNameResource = await getDomainNameResource();
-    console.log('Received domain name resource');
+    logger.info('Received domain name resource');
 
     const newTrustStoreVersion = await updateTruststore(truststoreBucketName, pemFilePath);
-    console.log('Truststore updated');
-    console.log('New truststore version: ', newTrustStoreVersion);
+    logger.info('Truststore updated');
+    logger.info('New truststore version', { version: newTrustStoreVersion });
 
     await updateTruststoreVersion(domainNameResource, newTrustStoreVersion);
   } catch (err) {
-    console.error(err);
+    logger.error('Error updating truststore', { error: err });
     throw new Error('Error updating truststore');
   }
 
-  console.log('Truststore update completed!');
+  logger.info('Truststore update completed!');
 }
 
 /**
@@ -47,7 +49,7 @@ export async function handler(event: any): Promise<any> {
 export async function getCertificates(): Promise<Array<string>> {
   const certificates = new Array<string>();
   const listObjectsResponse = await s3client.send(new ListObjectsV2Command({ Bucket: bucketName }));
-  console.log(listObjectsResponse);
+  logger.debug('Listed objects', { response: listObjectsResponse });
   const objects = listObjectsResponse?.Contents ?? [];
 
   for (const object of objects) {
@@ -59,13 +61,9 @@ export async function getCertificates(): Promise<Array<string>> {
       }
     } catch (err) {
       if (err instanceof NoSuchKey) {
-        console.error(
-          `Error from S3 while getting object "${object.Key}" from "${bucketName}". No such key exists.`,
-        );
+        logger.error('Error from S3 while getting object. No such key exists.', { key: object.Key, bucket: bucketName });
       } else if (err instanceof S3ServiceException) {
-        console.error(
-          `Error from S3 while getting object from ${bucketName}.  ${err.name}: ${err.message}`,
-        );
+        logger.error('Error from S3 while getting object', { bucket: bucketName, name: err.name, message: err.message });
       } else {
         throw err;
       }
@@ -94,7 +92,7 @@ export async function buildNewTruststore(certificates: Array<string>): Promise<s
     return pemFilePath;
 
   } catch (err) {
-    console.error(err);
+    logger.error('Error building truststore', { error: err });
     throw new Error('Error building truststore');
   }
 }
@@ -112,7 +110,7 @@ export async function getDomainNameResource(): Promise<GetDomainNameCommandOutpu
     }));
     return domainNameResource;
   } catch (err) {
-    console.error(err);
+    logger.error('Error getting domain name resource', { error: err });
     throw new Error('Error getting domain name resource');
   }
 }
@@ -136,7 +134,7 @@ export async function updateTruststore(trustStoreBucketName: string, pemFilePath
     const result = await s3client.send(new PutObjectCommand(params));
     return result.VersionId;
   } catch (err) {
-    console.error(err);
+    logger.error('Error updating truststore in S3', { error: err });
     throw new Error('Error updating truststore in S3');
   }
 
@@ -169,7 +167,7 @@ export async function updateTruststoreVersion(domainNameResource: GetDomainNameC
 
     return update;
   } catch (err) {
-    console.error('Error updating truststore version: ', err);
+    logger.error('Error updating truststore version', { error: err });
     throw new Error('Error updating truststore version');
   }
 }

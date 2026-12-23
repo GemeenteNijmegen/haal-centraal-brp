@@ -1,10 +1,12 @@
 import * as crypto from 'crypto';
+import { Logger } from '@aws-lambda-powertools/logger';
 import { CloudWatchClient, PutMetricDataCommand, StandardUnit } from '@aws-sdk/client-cloudwatch';
 import { GetObjectCommand, ListObjectsV2Command, NoSuchKey, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 
 const s3client = new S3Client({ region: 'eu-central-1' });
 const cloudwatch = new CloudWatchClient({ region: 'eu-central-1' });
 const bucketName = process.env.CERT_BUCKET_NAME ?? '';
+const logger = new Logger({ serviceName: 'HaalCentraal' });
 
 interface CertificateInfo {
   content: string;
@@ -17,27 +19,27 @@ interface CertificateInfo {
 }
 
 export async function handler(event: any): Promise<any> {
-  console.log('Running certificate metrics and validation...');
-  console.log('Received event:', JSON.stringify(event, null, 2));
+  logger.info('Running certificate metrics and validation...');
+  logger.debug('Received event', { event });
 
   try {
     const certificateInfos = await getCertificatesWithValidation();
-    console.log('Received and validated certificates');
+    logger.info('Received and validated certificates', { count: certificateInfos.length });
 
     // Send certificate expiration metrics to CloudWatch
     await sendCertificateMetrics(certificateInfos);
-    console.log('Certificate metrics sent to CloudWatch');
+    logger.info('Certificate metrics sent to CloudWatch');
 
     // Log warnings for expired or soon-to-expire certificates
     certificateInfos.forEach(cert => {
       if (!cert.isValid) {
-        console.warn(`Certificate ${cert.key} is expired or invalid. Subject: ${cert.subject}, Expiration: ${cert.expirationDate}`);
+        logger.warn('Certificate is expired or invalid', { key: cert.key, subject: cert.subject, expirationDate: cert.expirationDate });
       } else if (cert.daysUntilExpiration <= 30) {
-        console.warn(`Certificate ${cert.key} expires in ${cert.daysUntilExpiration} days. Subject: ${cert.subject}, Expiration: ${cert.expirationDate}`);
+        logger.warn('Certificate expires soon', { key: cert.key, daysUntilExpiration: cert.daysUntilExpiration, subject: cert.subject, expirationDate: cert.expirationDate });
       }
     });
 
-    console.log('Certificate metrics and validation completed successfully');
+    logger.info('Certificate metrics and validation completed successfully');
     return {
       statusCode: 200,
       body: JSON.stringify({
@@ -48,7 +50,7 @@ export async function handler(event: any): Promise<any> {
       }),
     };
   } catch (err) {
-    console.error('Error processing certificate metrics:', err);
+    logger.error('Error processing certificate metrics', { error: err });
     throw new Error('Error processing certificate metrics');
   }
 }
@@ -60,7 +62,7 @@ export async function handler(event: any): Promise<any> {
 export async function getCertificatesWithValidation(): Promise<Array<CertificateInfo>> {
   const certificateInfos = new Array<CertificateInfo>();
   const listObjectsResponse = await s3client.send(new ListObjectsV2Command({ Bucket: bucketName }));
-  console.log(listObjectsResponse);
+  logger.debug('Listed objects', { response: listObjectsResponse });
   const objects = listObjectsResponse?.Contents ?? [];
 
   for (const object of objects) {
@@ -73,13 +75,9 @@ export async function getCertificatesWithValidation(): Promise<Array<Certificate
       }
     } catch (err) {
       if (err instanceof NoSuchKey) {
-        console.error(
-          `Error from S3 while getting object "${object.Key}" from "${bucketName}". No such key exists.`,
-        );
+        logger.error('Error from S3 while getting object. No such key exists.', { key: object.Key, bucket: bucketName });
       } else if (err instanceof S3ServiceException) {
-        console.error(
-          `Error from S3 while getting object from ${bucketName}.  ${err.name}: ${err.message}`,
-        );
+        logger.error('Error from S3 while getting object', { bucket: bucketName, name: err.name, message: err.message });
       } else {
         throw err;
       }
@@ -117,7 +115,7 @@ export async function validateCertificate(certificateContent: string, key: strin
       issuer: cert.issuer,
     };
   } catch (err) {
-    console.error(`Error validating certificate ${key}:`, err);
+    logger.error('Error validating certificate', { key, error: err });
     // Return invalid certificate info if parsing fails
     return {
       content: certificateContent,
@@ -183,9 +181,9 @@ export async function sendCertificateMetrics(certificateInfos: Array<Certificate
       }));
     }
 
-    console.log(`Sent ${metricData.length} certificate metrics to CloudWatch`);
+    logger.info('Sent certificate metrics to CloudWatch', { count: metricData.length });
   } catch (err) {
-    console.error('Error sending certificate metrics to CloudWatch:', err);
+    logger.error('Error sending certificate metrics to CloudWatch', { error: err });
     // Don't throw to avoid breaking the main process
   }
 }
