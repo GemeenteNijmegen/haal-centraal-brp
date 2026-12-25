@@ -57,7 +57,7 @@
     "jest": "^30",
     "jest-aws-client-mock": "^0.0.26",
     "jest-junit": "^17",
-    "projen": "^0.105.45",
+    "projen": "^0.105.46",
     "ts-jest": "^29",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.0"
