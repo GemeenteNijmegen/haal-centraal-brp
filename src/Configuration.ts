@@ -74,6 +74,14 @@ export interface Configuration {
    */
   certBindingCheck?: CertBindingMode;
 
+  /**
+   * Reject requests without a gebruiker or doelbinding header
+   *
+   * When false, missing values are logged as 'onbekend' and reported
+   * with the MissingAuditLogHeaders metric.
+   */
+  enforceAuditLogHeaders?: boolean;
+
 }
 
 
@@ -86,6 +94,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     tracing: true,
     revocationCheck: 'log-only',
     certBindingCheck: 'log-only',
+    enforceAuditLogHeaders: false,
   },
   acceptance: {
     branch: 'acceptance',
@@ -94,6 +103,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     devMode: false,
     tracing: true,
     certBindingCheck: 'log-only',
+    enforceAuditLogHeaders: false,
   },
   main: {
     branch: 'main',
@@ -102,6 +112,7 @@ const EnvironmentConfigurations: { [key: string]: Configuration } = {
     devMode: false,
     tracing: true,
     certBindingCheck: 'log-only',
+    enforceAuditLogHeaders: false,
   },
 };
 
