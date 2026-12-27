@@ -4,7 +4,6 @@ import { CloudWatchClient, PutMetricDataCommand, StandardUnit } from '@aws-sdk/c
 import { DynamoDBClient, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { X509Certificate, X509Crl } from '@peculiar/x509';
-import { DAY_SECONDS } from '../utils/dateUtil';
 import { parseRevocationMode } from './mode';
 import {
   getCrlUrls,
@@ -15,6 +14,7 @@ import {
   revocationKeyForCertificate,
   RevocationStatusItem,
 } from './revocationCommon';
+import { DAY_SECONDS } from '../utils/dateUtil';
 
 const s3client = new S3Client({ region: 'eu-central-1' });
 const dynamodb = new DynamoDBClient();
